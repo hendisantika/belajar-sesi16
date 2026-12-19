@@ -1,0 +1,41 @@
+# Service ClusterIP: accounting-ai-service.accounting-ai.svc.cluster.local
+apiVersion: v1
+kind: Service
+metadata:
+  name: accounting-ai-service
+  namespace: accounting-ai
+  labels: { app: accounting-ai-service }
+spec:
+  type: ClusterIP
+  selector: { app: accounting-ai-service }
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# Ingress: hanya /api/v1. Actuator tidak diekspos (probe langsung dari kubelet), Swagger dimatikan,
+# Ollama & PostgreSQL TIDAK punya Ingress sama sekali.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: accounting-ai
+  namespace: accounting-ai
+  annotations:
+    # Streaming SSE asisten SOP: jangan di-buffer, beri waktu jawaban model lokal yang lambat
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+    # Upload faktur/dokumen SOP: aplikasi membatasi 5 MB
+    nginx.ingress.kubernetes.io/proxy-body-size: "6m"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: accounting-ai.local
+      http:
+        paths:
+          - path: /api/v1
+            pathType: Prefix
+            backend:
+              service:
+                name: accounting-ai-service
+                port: { name: http }

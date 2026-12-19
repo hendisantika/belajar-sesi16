@@ -31,7 +31,7 @@ Test (tidak butuh Ollama; model di-stub, DB via Testcontainers):
 ./mvnw test        # 80 test
 ```
 
-Image: `docker build -t accounting-ai-service:1.0 .`
+Image: `docker build -t accounting-ai-service:1.0 .` · Kubernetes (service + Ollama + pgvector): lihat [`k8s/README.md`](k8s/README.md)
 
 ## User lab (password `Password123!`)
 

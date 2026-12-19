@@ -1,0 +1,12 @@
+# Namespace untuk service AI akuntansi + model lokal.
+# Pod Security Admission "restricted": semua Pod wajib non-root, tanpa privilege escalation, capability di-drop,
+# seccomp RuntimeDefault. Ollama & PostgreSQL di repo ini juga dikonfigurasi berjalan non-root.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: accounting-ai
+  labels:
+    app.kubernetes.io/part-of: autochem-accounting
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

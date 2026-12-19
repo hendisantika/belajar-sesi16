@@ -74,6 +74,7 @@ yang membuat fitur aman dipakai; model kecil saja tidak dapat dipercaya.
 - Set evaluasi kecil (10 tiket); produksi butuh 50–100 contoh nyata per use case dan pelacakan per versi model/prompt.
 - RAG & vision belum diuji dengan model nyata (`nomic-embed-text`, `llama3.2-vision` tidak terpasang di mesin evidence).
 - Rate limiter in-memory (per instance); multi-instance butuh Redis/Bucket4j terdistribusi.
-- Manifest K8s untuk service ini & Ollama ber-GPU, runbook backup-restore, dan SAST/SCA penuh (ada di Sesi 14) belum
-  dipasang di pipeline repo ini.
+- Manifest K8s (`k8s/`) sudah ada dan service + PostgreSQL + NetworkPolicy terverifikasi di minikube; StatefulSet Ollama
+  belum dijalankan di cluster (hanya dry-run). Runbook backup-restore dan SAST/SCA penuh (ada di Sesi 14) belum
+  dipasang di repo ini.
 - Hint heuristik review berbasis kata kunci dan terbukti bisa keliru; hanya alat bantu.

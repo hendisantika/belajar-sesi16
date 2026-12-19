@@ -1,0 +1,17 @@
+# kubectl apply -k k8s/base   (atau k8s/overlays/minikube)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: accounting-ai
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: autochem-accounting
+    includeSelectors: false
+resources:
+  - 00-namespace.yaml
+  - postgres.yaml
+  - ollama.yaml
+  - app-config.yaml
+  - app-deployment.yaml
+  - app-service-ingress.yaml
+  - app-scaling.yaml
+  - networkpolicy.yaml

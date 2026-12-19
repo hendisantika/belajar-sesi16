@@ -1,0 +1,31 @@
+# HPA berbasis CPU (butuh metrics-server). Beban inferensi ada di Ollama, bukan di service ini:
+# menambah replika service tidak mempercepat model. Rate limiter AI per instance (in-memory),
+# jadi kuota efektif per user = APP_AI_RATE_PER_MINUTE x jumlah replika.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: accounting-ai-service
+  namespace: accounting-ai
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: accounting-ai-service
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+---
+# Saat drain node / upgrade cluster minimal 1 replika tetap melayani
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: accounting-ai-service
+  namespace: accounting-ai
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: accounting-ai-service }

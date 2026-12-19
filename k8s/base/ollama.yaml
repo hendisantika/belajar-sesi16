@@ -1,0 +1,146 @@
+# ---------------------------------------------------------------------
+# Ollama: model LLM lokal di dalam cluster -> kode & data keuangan tidak keluar jaringan sendiri.
+#   - Hanya bisa diakses accounting-ai-service & Job pull model (lihat networkpolicy.yaml), TANPA Ingress.
+#   - Model disimpan di PVC (sekali pull, tidak hilang saat Pod restart).
+#   - Server tim ber-GPU: aktifkan blok GPU di bawah (butuh NVIDIA device plugin di node).
+# Catat lisensi model sebelum dipakai (Qwen: Apache-2.0 / Qwen License, Llama: Llama Community License).
+# ---------------------------------------------------------------------
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama
+  namespace: accounting-ai
+  labels: { app: ollama }
+spec:
+  type: ClusterIP
+  selector: { app: ollama }
+  ports:
+    - name: http
+      port: 11434
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: ollama
+  namespace: accounting-ai
+  labels: { app: ollama }
+spec:
+  serviceName: ollama
+  replicas: 1                              # model di PVC RWO; skala horizontal = StatefulSet per node GPU
+  selector:
+    matchLabels: { app: ollama }
+  template:
+    metadata:
+      labels: { app: ollama }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      # --- GPU (opsional) ---
+      # nodeSelector: { nvidia.com/gpu.present: "true" }
+      # tolerations:
+      #   - { key: nvidia.com/gpu, operator: Exists, effect: NoSchedule }
+      containers:
+        - name: ollama
+          image: ollama/ollama:0.40.24     # versi di-pin, sama dengan compose.yaml
+          ports:
+            - name: http
+              containerPort: 11434
+          env:
+            - { name: OLLAMA_HOST, value: "0.0.0.0:11434" }
+            - { name: OLLAMA_MODELS, value: /models }
+            - { name: HOME, value: /tmp }                # kunci identitas Ollama ditulis ke $HOME/.ollama
+            - { name: OLLAMA_KEEP_ALIVE, value: "30m" }  # model tetap di memori 30 menit setelah dipakai
+            - { name: OLLAMA_NUM_PARALLEL, value: "2" }
+            - { name: OLLAMA_MAX_LOADED_MODELS, value: "2" }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ "ALL" ] }
+          # 7B (Q4) ~5 GB RAM per model; minikube/laptop: pakai llama3.2:3b (lihat k8s/README.md)
+          resources:
+            requests: { cpu: "2", memory: 6Gi }
+            limits: { memory: 12Gi }
+            #   nvidia.com/gpu: 1             # GPU (opsional)
+          startupProbe:
+            httpGet: { path: /api/version, port: http }
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            httpGet: { path: /api/version, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /api/version, port: http }
+            periodSeconds: 20
+            failureThreshold: 3
+          volumeMounts:
+            - { name: models, mountPath: /models }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata: { name: models }
+      spec:
+        accessModes: [ ReadWriteOnce ]
+        resources:
+          requests: { storage: 30Gi }      # qwen2.5:7b + qwen2.5-coder:7b + llama3.2-vision + nomic-embed-text ≈ 18 GB
+---
+# Job pull model (sekali / setiap ganti model). Aplikasi memakai OLLAMA_PULL_STRATEGY=never:
+# model disiapkan ops, bukan diunduh diam-diam oleh aplikasi saat start.
+#   kubectl -n accounting-ai delete job ollama-pull-models --ignore-not-found && kubectl apply -k k8s/base   (atau k8s/overlays/minikube)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ollama-pull-models
+  namespace: accounting-ai
+  labels: { app: ollama-pull-models }
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: { app: ollama-pull-models }
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: pull
+          image: ollama/ollama:0.40.24     # dipakai sebagai klien CLI ke Service ollama
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              until ollama list >/dev/null 2>&1; do echo "menunggu ollama..."; sleep 3; done
+              for m in $OLLAMA_CHAT_MODEL $OLLAMA_REVIEW_MODEL $OLLAMA_VISION_MODEL $OLLAMA_EMBEDDING_MODEL; do
+                echo "pull $m"; ollama pull "$m"
+              done
+              ollama list
+          env:
+            - { name: OLLAMA_HOST, value: "http://ollama:11434" }
+            - { name: HOME, value: /tmp }
+          envFrom:
+            - configMapRef: { name: accounting-ai-config }   # daftar model sama dengan yang dipakai aplikasi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ "ALL" ] }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}

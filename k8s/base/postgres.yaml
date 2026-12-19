@@ -1,0 +1,88 @@
+# ---------------------------------------------------------------------
+# PostgreSQL 19 + pgvector: data akuntansi, vector_store (RAG) & chat memory.
+# Secret lab saja; produksi: External Secrets / Vault / Sealed Secrets (jangan commit password asli).
+# ---------------------------------------------------------------------
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-secret
+  namespace: accounting-ai
+type: Opaque
+stringData:
+  POSTGRES_DB: accounting_ai
+  POSTGRES_USER: accounting
+  POSTGRES_PASSWORD: secret
+---
+# Headless Service untuk StatefulSet: postgres.accounting-ai.svc.cluster.local -> postgres-0
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: accounting-ai
+  labels: { app: postgres }
+spec:
+  clusterIP: None
+  selector: { app: postgres }
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: accounting-ai
+  labels: { app: postgres }
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      terminationGracePeriodSeconds: 30
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999                     # user "postgres" di image resmi
+        runAsGroup: 999
+        fsGroup: 999                       # volume data bisa ditulis user postgres
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:1.0.0-pg19
+          envFrom:
+            - secretRef: { name: postgres-secret }
+          ports:
+            - name: postgres
+              containerPort: 5432
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ "ALL" ] }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }        # index HNSW pgvector butuh memori saat build
+          readinessProbe:
+            exec: { command: [ "sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"" ] }
+            periodSeconds: 5
+          livenessProbe:
+            exec: { command: [ "sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"" ] }
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          volumeMounts:
+            - name: data                   # PostgreSQL 18+: data di /var/lib/postgresql/<versi>/docker
+              mountPath: /var/lib/postgresql
+            - name: run                    # socket unix (root filesystem tidak dimodifikasi)
+              mountPath: /var/run/postgresql
+      volumes:
+        - name: run
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ ReadWriteOnce ]
+        resources:
+          requests: { storage: 5Gi }

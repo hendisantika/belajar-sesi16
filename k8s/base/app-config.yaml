@@ -1,0 +1,23 @@
+# ---------------------------------------------------------------------
+# ConfigMap: konfigurasi NON-rahasia accounting-ai-service (juga dibaca Job pull model).
+# Secret APP_JWT_SECRET TIDAK di-commit: buat dengan perintah di k8s/README.md.
+# ---------------------------------------------------------------------
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: accounting-ai-config
+  namespace: accounting-ai
+data:
+  SERVER_PORT: "8086"
+  DB_URL: jdbc:postgresql://postgres:5432/accounting_ai
+  DB_POOL_SIZE: "10"
+  SWAGGER_ENABLED: "false"
+  # Model lokal di Service ollama (DNS internal namespace). Data tidak keluar cluster.
+  OLLAMA_BASE_URL: http://ollama:11434
+  OLLAMA_PULL_STRATEGY: never
+  OLLAMA_CHAT_MODEL: qwen2.5:7b
+  OLLAMA_REVIEW_MODEL: qwen2.5-coder:7b
+  OLLAMA_VISION_MODEL: llama3.2-vision
+  OLLAMA_EMBEDDING_MODEL: nomic-embed-text
+  APP_AI_RATE_PER_MINUTE: "20"
+  JAVA_TOOL_OPTIONS: "-XX:+UseG1GC -XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"

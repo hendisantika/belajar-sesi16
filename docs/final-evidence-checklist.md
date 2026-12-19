@@ -13,7 +13,7 @@ Deliverable Sesi 16. Status: ✅ ada & terverifikasi di repo ini · 🔗 dari re
 | Secret scan | ✅ | gitleaks `dir` + `git` → no leaks found; job `secret-scan` di CI |
 | Deployment: Docker/Compose | ✅ | `Dockerfile` (multi-stage, non-root, build lokal berhasil), `compose.yaml` (pgvector + Ollama, bind 127.0.0.1) |
 | Deployment: pipeline | ✅ | `.github/workflows/ci.yml` (build-test, gitleaks, Trivy image) |
-| Deployment: K8s manifest | 🔗 | `belajar-sesi13/k8s/*` (deployment, HPA, ingress, statefulset). Manifest untuk service AI + Ollama ⚠️ belum dibuat |
+| Deployment: K8s manifest | ✅ / ⚠️ | [`k8s/`](../k8s/README.md): base + overlay minikube (service, PostgreSQL pgvector, Ollama, Job pull model, Ingress, HPA, PDB, NetworkPolicy, Pod Security restricted). Di-deploy nyata di minikube + Calico: service, PostgreSQL, Ingress & NetworkPolicy terverifikasi; Ollama baru lolos dry-run server |
 | Gateway terproteksi | 🔗 | Spring Cloud Gateway di `belajar-sesi12/gateway`. Repo ini memvalidasi JWT langsung (resource server) |
 | Operasi: backup-restore log & runbook | ⚠️ | Belum ada di repo ini. Rujukan runbook incident response Sesi 15 (di luar repo) |
 | Observability: health, metrics | ✅ | `/actuator/health` (liveness/readiness), `/actuator/metrics` termasuk `gen_ai.client.*` (token & latency Spring AI) |

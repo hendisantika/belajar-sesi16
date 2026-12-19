@@ -17,12 +17,13 @@ FROM eclipse-temurin:25-jre-alpine AS runtime
 LABEL org.opencontainers.image.title="accounting-ai-service" \
       org.opencontainers.image.source="https://github.com/hendisantika/belajar-sesi16"
 WORKDIR /app
-RUN apk upgrade --no-cache && addgroup -S app && adduser -S app -G app
-COPY --from=build --chown=app:app /src/target/extracted/dependencies/ ./
-COPY --from=build --chown=app:app /src/target/extracted/spring-boot-loader/ ./
-COPY --from=build --chown=app:app /src/target/extracted/snapshot-dependencies/ ./
-COPY --from=build --chown=app:app /src/target/extracted/application/ ./
-USER app
+# UID/GID numerik 10001: Kubernetes runAsNonRoot hanya bisa memverifikasi user numerik (k8s/app-deployment.yaml)
+RUN apk upgrade --no-cache && addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
+COPY --from=build --chown=10001:10001 /src/target/extracted/dependencies/ ./
+COPY --from=build --chown=10001:10001 /src/target/extracted/spring-boot-loader/ ./
+COPY --from=build --chown=10001:10001 /src/target/extracted/snapshot-dependencies/ ./
+COPY --from=build --chown=10001:10001 /src/target/extracted/application/ ./
+USER 10001:10001
 
 EXPOSE 8086
 # Secret (APP_JWT_SECRET, DB_PASS) disuntik saat runtime dari Secret/Vault, BUKAN di image.

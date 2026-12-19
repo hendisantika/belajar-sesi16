@@ -1,0 +1,96 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: accounting-ai-service
+  namespace: accounting-ai
+  labels: { app: accounting-ai-service }
+  annotations:
+    kubernetes.io/change-cause: "accounting-ai-service:1.0 - Spring AI + Ollama lokal + pgvector"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app: accounting-ai-service }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels: { app: accounting-ai-service }
+    spec:
+      terminationGracePeriodSeconds: 40          # > graceful shutdown 30 dtk (stream SSE selesai dulu)
+      automountServiceAccountToken: false         # aplikasi tidak memanggil API Kubernetes
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001                          # sama dengan USER di Dockerfile
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      # Sebar replika ke node berbeda bila ada
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: accounting-ai-service }
+      # Flyway butuh PostgreSQL siap (K8s tidak punya depends_on). Ollama TIDAK ditunggu:
+      # bila model belum siap, fitur AI menjawab 503 terkontrol, fitur akuntansi tetap jalan.
+      initContainers:
+        - name: wait-for-postgres
+          image: pgvector/pgvector:1.0.0-pg19
+          # -U wajib: UID 10001 tidak ada di /etc/passwd image ini, tanpa -U pg_isready tidak mencoba koneksi ("no attempt")
+          command: [ "sh", "-c", "until pg_isready -h postgres -p 5432 -U \"$DB_USER\"; do echo menunggu postgres; sleep 2; done" ]
+          env:
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef: { name: postgres-secret, key: POSTGRES_USER }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ "ALL" ] }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+      containers:
+        - name: app
+          image: accounting-ai-service:1.0         # tag versi, jangan :latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8086
+          envFrom:
+            - configMapRef: { name: accounting-ai-config }
+          env:
+            - name: APP_JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: accounting-ai-secret, key: APP_JWT_SECRET }
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef: { name: postgres-secret, key: POSTGRES_USER }
+            - name: DB_PASS
+              valueFrom:
+                secretKeyRef: { name: postgres-secret, key: POSTGRES_PASSWORD }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ "ALL" ] }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 1Gi }               # Tika (parser dokumen RAG) cukup berat
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          volumeMounts:
+            - name: tmp                           # Tomcat work dir & upload multipart (root FS read-only)
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 256Mi }
