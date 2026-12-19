@@ -67,4 +67,14 @@ public class JournalController {
                                 @Pattern(regexp = "[A-Za-z0-9-]{8,80}") String idempotencyKey) {
         return journalService.post(CurrentUser.get(), id, idempotencyKey);
     }
+
+    @Operation(summary = "Bulk posting semua jurnal APPROVED satu periode (closing). Satu transaksi, idempoten.")
+    @PostMapping("/post-approved")
+    @PreAuthorize("hasRole('APPROVER')")
+    public BulkPostResult postApproved(@RequestParam YearMonth period) {
+        return new BulkPostResult(period.toString(), journalService.postApproved(CurrentUser.get(), period));
+    }
+
+    public record BulkPostResult(String period, int posted) {
+    }
 }

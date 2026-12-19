@@ -1,0 +1,15 @@
+# =====================================================================
+# gitleaks: aturan default + allowlist sempit.
+#   gitleaks dir -v .     (working tree, sebelum commit)
+#   gitleaks git -v .     (riwayat commit, dipakai di CI)
+# =====================================================================
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fixture palsu untuk menguji Redactor + template env tanpa nilai rahasia"
+paths = [
+  # RedactorTest SENGAJA berisi contoh JWT/API key palsu: tujuannya membuktikan pola redaksi bekerja.
+  '''^src/test/java/id/autochem/hacktiv8/ai/guardrail/RedactorTest\.java$''',
+  '''^\.env\.example$''',
+]

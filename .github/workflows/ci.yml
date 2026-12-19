@@ -1,0 +1,80 @@
+# =====================================================================
+# Sesi 16 - CI untuk kode berbantuan AI (HITL):
+#   build-test  : unit + integration test (Testcontainers pgvector, model AI di-stub: CI tidak butuh GPU/Ollama)
+#   secret-scan : gitleaks seluruh riwayat (secret tidak boleh masuk repo maupun prompt)
+#   container   : build image + Trivy (HIGH/CRITICAL yang sudah ada fix)
+# Merge ke main: status check ini wajib hijau + minimal 1 approval manusia. TIDAK ada auto-merge dari approval AI.
+# Action di-pin ke commit SHA (komentar = versi).
+# =====================================================================
+name: CI
+
+on:
+  push:
+    branches: [ "main" ]
+    paths-ignore: [ "docs/**", "**.md", "*.pptx" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_IMAGE: zricethezav/gitleaks:v8.30.1
+
+jobs:
+  build-test:
+    name: Build & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: maven
+      - name: Unit + integration test (guardrail, HITL gate, RAG, agent, use case, capstone)
+        run: ./mvnw -B verify
+      - name: Upload test reports (evidence)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo "$GITLEAKS_IMAGE" \
+            git --no-banner --redact -v --config .gitleaks.toml .
+
+  container:
+    name: Container scan (Trivy)
+    runs-on: ubuntu-latest
+    needs: [ build-test ]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: accounting-ai-service:${{ github.sha }}
+      - name: Trivy image scan (fail on HIGH/CRITICAL yang sudah ada fix)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: accounting-ai-service:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'

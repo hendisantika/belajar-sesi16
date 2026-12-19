@@ -1,0 +1,74 @@
+{
+    "id": 1,
+    "title": "Bulk posting jurnal APPROVED untuk closing",
+    "requestedBy": "dewi.dev",
+    "aiAssistedParts": "JournalService.postAll (draft dari asisten AI lokal)",
+    "aiModel": "llama3.2:3b",
+    "aiReview": "- Tidak ada keamanan yang memadai pada metode `postAll` karena penggunaan `ERP_TOKEN` yang terlihat tidak aman.\n- Tidak ada pengecekan keamanan pada penggunaan `journals.findAll()` karena dapat menyebabkan penyalahgunaan database.\n- Tidak ada pengecekan untuk menghindari query N+1 karena penggunaan `journals.findAll()` yang dapat menyebabkan banyak query database.\n- Tidak ada pengecekan untuk memastikan bahwa total debit dan total kredit sesuai dengan nilai yang diharapkan.\n- Tidak ada pengecekan untuk memastikan bahwa journal yang di-posting tidak sudah di-posting sebelumnya.",
+    "status": "REJECTED",
+    "testsPassed": false,
+    "securityPassed": false,
+    "evidenceNote": "Belum ada test untuk postAll; secret hard-coded terdeteksi; double untuk uang; tanpa @Transactional & tanpa assertOpen periode.",
+    "decidedBy": "joko.lead",
+    "decidedAt": "2026-12-19T01:01:40.691639Z",
+    "decisionNote": "Ditolak: temuan manusia di luar saran AI - double untuk uang (presisi), tanpa @Transactional, tanpa cek periode terkunci, lintas company. Perbaiki lalu ajukan ulang.",
+    "gateBlockers": [],
+    "suggestions": [
+        {
+            "seq": 1,
+            "suggestion": "Tidak ada keamanan yang memadai pada metode `postAll` karena penggunaan `ERP_TOKEN` yang terlihat tidak aman.",
+            "hintCategory": null,
+            "hintReason": null,
+            "category": "VALID",
+            "decision": "TERIMA",
+            "reason": "Secret hard-coded di source; konstanta dihapus, kredensial ERP dari Vault/env. Dikonfirmasi gitleaks/Redactor.",
+            "classifiedBy": "joko.lead",
+            "classifiedAt": "2026-12-19T01:01:40.492446Z"
+        },
+        {
+            "seq": 2,
+            "suggestion": "Tidak ada pengecekan keamanan pada penggunaan `journals.findAll()` karena dapat menyebabkan penyalahgunaan database.",
+            "hintCategory": null,
+            "hintReason": null,
+            "category": "VALID",
+            "decision": "UBAH",
+            "reason": "Alasan AI kabur, tapi temuan nyata: findAll() mengambil jurnal SEMUA company (kebocoran multi-tenant). Ganti query by companyId + status + rentang tanggal.",
+            "classifiedBy": "joko.lead",
+            "classifiedAt": "2026-12-19T01:01:40.537237Z"
+        },
+        {
+            "seq": 3,
+            "suggestion": "Tidak ada pengecekan untuk menghindari query N+1 karena penggunaan `journals.findAll()` yang dapat menyebabkan banyak query database.",
+            "hintCategory": "VALID",
+            "hintReason": "Sesuai praktik baik; tetap buktikan dengan test/inspeksi kode",
+            "category": "VALID",
+            "decision": "TERIMA",
+            "reason": "getLines() lazy per jurnal = N+1; pakai query dengan EntityGraph lines / JOIN FETCH.",
+            "classifiedBy": "joko.lead",
+            "classifiedAt": "2026-12-19T01:01:40.565668Z"
+        },
+        {
+            "seq": 4,
+            "suggestion": "Tidak ada pengecekan untuk memastikan bahwa total debit dan total kredit sesuai dengan nilai yang diharapkan.",
+            "hintCategory": null,
+            "hintReason": null,
+            "category": "BERISIKO",
+            "decision": "TOLAK",
+            "reason": "Keseimbangan debit=kredit sudah invariant domain di Journal.approve() (JournalTest). Duplikasi cek di service rawan beda aturan.",
+            "classifiedBy": "joko.lead",
+            "classifiedAt": "2026-12-19T01:01:40.595219Z"
+        },
+        {
+            "seq": 5,
+            "suggestion": "Tidak ada pengecekan untuk memastikan bahwa journal yang di-posting tidak sudah di-posting sebelumnya.",
+            "hintCategory": null,
+            "hintReason": null,
+            "category": "HALUSINASI",
+            "decision": "TOLAK",
+            "reason": "Klaim tidak sesuai kode: filter status APPROVED sudah ada dan Journal.post() idempoten (return boolean). Tidak ada celah posting ganda.",
+            "classifiedBy": "joko.lead",
+            "classifiedAt": "2026-12-19T01:01:40.624137Z"
+        }
+    ],
+    "guardrailFlags": []
+}

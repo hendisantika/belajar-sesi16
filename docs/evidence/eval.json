@@ -1,0 +1,9 @@
+{
+    "total": 10,
+    "categoryAccuracy": 0.9,
+    "priorityAccuracy": 0.8,
+    "mistakes": [
+        "Laporan trial balance lambat: harap GANGGUAN_SISTEM/P2, dapat GANGGUAN_SISTEM/P1",
+        "Undangan makan siang: harap LAINNYA/P4, dapat null"
+    ]
+}

@@ -1,0 +1,74 @@
+{
+    "id": 3,
+    "title": "feat(journal): bulk posting jurnal APPROVED per periode (final)",
+    "requestedBy": "dewi.dev",
+    "aiAssistedParts": "Kerangka loop JournalService.postApproved dari asisten AI lokal; query, lock & transaksi ditulis/diverifikasi manual",
+    "aiModel": "llama3.2:3b",
+    "aiReview": "Berikut beberapa temuan yang saya temukan:\n\n- \"- Tidak ada keamanan yang memadai pada method postApproved di JournalService. Method ini tidak memeriksa apakah parameter user yang diterima benar atau tidak, dan tidak memeriksa apakah parameter period yang diterima benar atau tidak. (baris 123)\"\n- \"- Tidak ada presisi uang yang memadai pada method postApproved di JournalService. Method ini menggunakan BigDecimal, tetapi tidak memeriksa apakah nilai yang diinputkan benar atau tidak. (baris 147)\"\n- \"- Tidak ada batas transaksi yang memadai pada method postApproved di JournalService. Method ini dapat melakukan postingan jurnal secara berulang tanpa memeriksa batas transaksi. (baris 161)\"\n- \"- Tidak ada query N+1 yang memadai pada method lockByStatusInRange di JournalRepository. Method ini melakukan query berulang untuk mendapatkan jurnal yang sesuai dengan status dan tanggal, yang dapat menyebabkan performa yang buruk. (baris 85)\"\n- \"- Tidak ada pengecekan yang memadai pada method lockByStatusInRange di JournalRepository. Method ini tidak memeriksa apakah jurnal yang diambil sudah diambil atau tidak, yang dapat menyebabkan kesalahan. (baris 93)\"\n\nPerlu diingat bahwa temuan-temuan di atas hanya sebagai contoh dan mungkin tidak mencakup semua masalah yang ada pada kode tersebut.",
+    "status": "APPROVED",
+    "testsPassed": true,
+    "securityPassed": true,
+    "evidenceNote": "./mvnw test: 80 test, 0 gagal (BulkPostIT 3, BulkPostRollbackIT 1). gitleaks v8.30.1 dir + git (8 commit): no leaks found. Saran #7 review #2 (rollback) diterapkan sebagai test.",
+    "decidedBy": "joko.lead",
+    "decidedAt": "2026-12-19T01:05:19.432563Z",
+    "decisionNote": "Disetujui: 5/5 saran AI halusinasi dan ditolak dengan alasan; logika, transaksi, lock & test diverifikasi manusia.",
+    "gateBlockers": [],
+    "suggestions": [
+        {
+            "seq": 1,
+            "suggestion": "\"- Tidak ada keamanan yang memadai pada method postApproved di JournalService. Method ini tidak memeriksa apakah parameter user yang diterima benar atau tidak, dan tidak memeriksa apakah parameter period yang diterima benar atau tidak. (baris 123)\"",
+            "hintCategory": null,
+            "hintReason": null,
+            "category": "HALUSINASI",
+            "decision": "TOLAK",
+            "reason": "Klaim keliru + baris 123 tidak ada di diff. user dari JWT (Spring Security), period di-bind YearMonth (format salah -> 400), periode dicek assertOpen.",
+            "classifiedBy": "joko.lead",
+            "classifiedAt": "2026-12-19T01:05:19.244695Z"
+        },
+        {
+            "seq": 2,
+            "suggestion": "\"- Tidak ada presisi uang yang memadai pada method postApproved di JournalService. Method ini menggunakan BigDecimal, tetapi tidak memeriksa apakah nilai yang diinputkan benar atau tidak. (baris 147)\"",
+            "hintCategory": "VALID",
+            "hintReason": "Sesuai praktik baik; tetap buktikan dengan test/inspeksi kode",
+            "category": "HALUSINASI",
+            "decision": "TOLAK",
+            "reason": "postApproved tidak menerima nominal; tidak ada nilai uang yang diinput. Hint heuristik VALID keliru (hanya kata kunci BigDecimal).",
+            "classifiedBy": "joko.lead",
+            "classifiedAt": "2026-12-19T01:05:19.272845Z"
+        },
+        {
+            "seq": 3,
+            "suggestion": "\"- Tidak ada batas transaksi yang memadai pada method postApproved di JournalService. Method ini dapat melakukan postingan jurnal secara berulang tanpa memeriksa batas transaksi. (baris 161)\"",
+            "hintCategory": null,
+            "hintReason": null,
+            "category": "HALUSINASI",
+            "decision": "TOLAK",
+            "reason": "@Transactional ada; idempotensi dibuktikan BulkPostIT (panggilan ulang posted=0) dan rollback dibuktikan BulkPostRollbackIT.",
+            "classifiedBy": "joko.lead",
+            "classifiedAt": "2026-12-19T01:05:19.300209Z"
+        },
+        {
+            "seq": 4,
+            "suggestion": "\"- Tidak ada query N+1 yang memadai pada method lockByStatusInRange di JournalRepository. Method ini melakukan query berulang untuk mendapatkan jurnal yang sesuai dengan status dan tanggal, yang dapat menyebabkan performa yang buruk. (baris 85)\"",
+            "hintCategory": "VALID",
+            "hintReason": "Sesuai praktik baik; tetap buktikan dengan test/inspeksi kode",
+            "category": "HALUSINASI",
+            "decision": "TOLAK",
+            "reason": "lockByStatusInRange = satu query; baris jurnal tidak dimuat sehingga tidak ada N+1. Hint heuristik VALID keliru (kata kunci N+1).",
+            "classifiedBy": "joko.lead",
+            "classifiedAt": "2026-12-19T01:05:19.329901Z"
+        },
+        {
+            "seq": 5,
+            "suggestion": "\"- Tidak ada pengecekan yang memadai pada method lockByStatusInRange di JournalRepository. Method ini tidak memeriksa apakah jurnal yang diambil sudah diambil atau tidak, yang dapat menyebabkan kesalahan. (baris 93)\"",
+            "hintCategory": null,
+            "hintReason": null,
+            "category": "HALUSINASI",
+            "decision": "TOLAK",
+            "reason": "PESSIMISTIC_WRITE mengunci jurnal terambil; transaksi paralel menunggu lalu tidak menemukan status APPROVED lagi.",
+            "classifiedBy": "joko.lead",
+            "classifiedAt": "2026-12-19T01:05:19.356700Z"
+        }
+    ],
+    "guardrailFlags": []
+}

@@ -31,6 +31,14 @@ public interface JournalRepository extends JpaRepository<Journal, Long> {
     @Query("select j from Journal j where j.id = :id and j.companyId = :companyId")
     Optional<Journal> lockByIdAndCompanyId(Long id, Long companyId);
 
+    /** Bulk posting closing: hanya jurnal APPROVED milik company token, dikunci agar tidak diposting paralel. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select j from Journal j
+            where j.companyId = :companyId and j.status = :status and j.entryDate between :from and :to
+            order by j.entryDate, j.id""")
+    List<Journal> lockByStatusInRange(Long companyId, JournalStatus status, LocalDate from, LocalDate to);
+
     Optional<Journal> findByCompanyIdAndIdempotencyKey(Long companyId, String idempotencyKey);
 
     @EntityGraph(attributePaths = {"lines", "lines.account"})

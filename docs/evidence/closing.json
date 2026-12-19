@@ -1,0 +1,26 @@
+{
+    "period": "2026-11",
+    "aiReport": {
+        "period": "2026-11",
+        "readyToClose": false,
+        "findings": [
+            {
+                "severity": "N/A",
+                "description": "No data available",
+                "reference": "N/A"
+            }
+        ],
+        "recommendations": []
+    },
+    "toolCalls": [
+        "journalStatusCounts(2026-11)"
+    ],
+    "deterministicCheck": {
+        "unbalancedDrafts": 1,
+        "draftJournals": 1,
+        "approvedNotPosted": 0,
+        "readyToClose": false
+    },
+    "flags": [],
+    "note": "Draft untuk review manusia. Approve, posting, dan lock periode tetap dilakukan APPROVER/ADMIN."
+}

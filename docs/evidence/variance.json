@@ -1,0 +1,17 @@
+{
+    "id": 1,
+    "period": "2026-11",
+    "dataJson": "[{\"account\":\"4101 Penjualan\",\"actual\":1500000000.00,\"budget\":1200000000.00,\"variance\":300000000.00,\"variancePct\":25.00},{\"account\":\"5101 Harga Pokok Penjualan\",\"actual\":0.00,\"budget\":300000000.00,\"variance\":-300000000.00,\"variancePct\":-100.00},{\"account\":\"6201 Beban Pengiriman\",\"actual\":412000000.00,\"budget\":333600000.00,\"variance\":78400000.00,\"variancePct\":23.50},{\"account\":\"6401 Beban Perjalanan Dinas\",\"actual\":0.00,\"budget\":20000000.00,\"variance\":-20000000.00,\"variancePct\":-100.00},{\"account\":\"6301 Beban Listrik & Air\",\"actual\":61000000.00,\"budget\":50000000.00,\"variance\":11000000.00,\"variancePct\":22.00}]",
+    "draftText": "Berikut adalah komentar variance untuk manajemen dalam Bahasa Indonesia:\n\n1. Akun Penjualan (4101) - Variansi keuntungan sebesar Rp 300.000.000.00 (Rp 25% dari anggaran).\n2. Harga Pokok Penjualan (5101) - Variansi kekurangan sebesar Rp 300.000.000.00 (Rp -100% dari anggaran).\n3. Beban Pengiriman (6201) - Variansi keuntungan sebesar Rp 784.000.000.00 (Rp 23,50% dari anggaran).\n4. Beban Perjalanan Dinas (6401) - Variansi kekurangan sebesar Rp 200.000.000.00 (Rp -100% dari anggaran).\n5. Beban Listrik & Air (6301) - Variansi keuntungan sebesar Rp 110.000.000.00 (Rp 22% dari anggaran).",
+    "unverifiedNumbers": [
+        "784.000.000",
+        "200.000.000",
+        "110.000.000"
+    ],
+    "finalText": null,
+    "status": "DRAFT",
+    "model": "llama3.2:3b",
+    "createdBy": "rina.controller",
+    "approvedBy": null,
+    "approvedAt": null
+}

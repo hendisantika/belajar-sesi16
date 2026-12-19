@@ -1,0 +1,3 @@
+{'id': 3, 'username': 'dewi.dev', 'feature': 'CODE_REVIEW', 'model': 'llama3.2:3b', 'redactionCount': 0, 'flags': None, 'outcome': 'SUCCESS', 'latencyMs': 3254}
+{'id': 2, 'username': 'dewi.dev', 'feature': 'CODE_REVIEW', 'model': 'llama3.2:3b', 'redactionCount': 0, 'flags': None, 'outcome': 'SUCCESS', 'latencyMs': 2182}
+{'id': 1, 'username': 'dewi.dev', 'feature': 'CODE_REVIEW', 'model': 'llama3.2:3b', 'redactionCount': 2, 'flags': None, 'outcome': 'SUCCESS', 'latencyMs': 4739}

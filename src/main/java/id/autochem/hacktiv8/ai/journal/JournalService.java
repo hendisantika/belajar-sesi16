@@ -106,6 +106,26 @@ public class JournalService {
         return JournalResponse.from(journal);
     }
 
+    /**
+     * Bulk posting jurnal APPROVED satu periode (closing). Satu transaksi: gagal di tengah = rollback semua.
+     * Idempoten: jurnal yang sudah POSTED tidak ikut terambil, panggilan ulang menghasilkan 0.
+     * Dibuat berbantuan AI lokal dan melalui HITL review (lihat docs/change-review-evidence.md).
+     */
+    @Transactional
+    public int postApproved(CurrentUser user, YearMonth period) {
+        periodService.assertOpen(user.companyId(), period.atDay(1));
+        List<Journal> approved = journals.lockByStatusInRange(user.companyId(), JournalStatus.APPROVED,
+                period.atDay(1), period.atEndOfMonth());
+        int posted = 0;
+        for (Journal journal : approved) {
+            periodService.assertOpen(user.companyId(), journal.getEntryDate());
+            if (journal.post(user.username(), null, clock.instant())) {
+                posted++;
+            }
+        }
+        return posted;
+    }
+
     private Account account(Long companyId, String code) {
         Account account = accounts.findByCompanyIdAndCode(companyId, code)
                 .orElseThrow(() -> new BusinessRuleException("Akun " + code + " tidak ada di COA"));
