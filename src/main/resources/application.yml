@@ -1,0 +1,130 @@
+# =====================================================================
+# accounting-ai-service :8086 (PostgreSQL + pgvector + Ollama)
+# Sesi 16 - Local LLMs, HITL & Secure AI Co-Development Review
+#
+# Prinsip:
+#  - Model LOKAL (Ollama): kode sumber & data keuangan tidak dikirim ke layanan AI pihak ketiga.
+#  - AI hanya membuat DRAFT / saran; aksi yang mengubah data keuangan selalu disetujui manusia (HITL).
+#  - Semua nilai rahasia dari environment variable / Vault / Kubernetes Secret.
+# =====================================================================
+server:
+  port: ${SERVER_PORT:8086}
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-exception: false
+    whitelabel:
+      enabled: false
+
+spring:
+  application:
+    name: accounting-ai-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/accounting_ai}
+    username: ${DB_USER:accounting}
+    password: ${DB_PASS:secret}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+      connection-timeout: ${DB_CONNECT_TIMEOUT_MS:3000}
+  # Skema (termasuk tabel pgvector & memori chat) dikelola Flyway; Hibernate hanya memvalidasi.
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  servlet:
+    multipart:
+      # faktur hasil scan / foto
+      max-file-size: 5MB
+      max-request-size: 5MB
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  mvc:
+    problemdetails:
+      enabled: true
+    async:
+      # streaming jawaban asisten SOP (SSE)
+      request-timeout: 120s
+
+  # -------------------------------------------------------------------
+  # Spring AI + Ollama (model lokal)
+  #   Terminal (sekali):
+  #     docker compose up -d        # postgres+pgvector & ollama
+  #     ./scripts/local-llm.sh      # pull model
+  # -------------------------------------------------------------------
+  ai:
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      init:
+        # when_missing: tarik model saat start jika belum ada (dev). Di server tim: never (model disiapkan ops)
+        pull-model-strategy: ${OLLAMA_PULL_STRATEGY:never}
+      chat:
+        model: ${OLLAMA_CHAT_MODEL:qwen2.5:7b}        # model teks umum
+        temperature: 0.2                               # rendah agar jawaban konsisten
+      embedding:
+        model: ${OLLAMA_EMBEDDING_MODEL:nomic-embed-text}
+    vectorstore:
+      pgvector:
+        # tabel vector_store dibuat oleh Flyway (V2), bukan oleh aplikasi saat start
+        initialize-schema: false
+        dimensions: 768                                # = dimensi embedding nomic-embed-text
+        distance-type: COSINE_DISTANCE
+        index-type: HNSW
+    chat:
+      memory:
+        repository:
+          jdbc:
+            initialize-schema: never                   # tabel SPRING_AI_CHAT_MEMORY dari Flyway (V2)
+      client:
+        observations:
+          # LLM02/LLM07: prompt & completion TIDAK masuk log/trace observability secara mentah
+          log-prompt: false
+          log-completion: false
+
+app:
+  security:
+    jwt-secret: ${APP_JWT_SECRET:}
+    issuer: accounting-ai-service
+    audience: accounting-api
+    token-ttl: ${APP_TOKEN_TTL:15m}
+    cors-allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  ai:
+    max-prompt-chars: 8000
+    requests-per-minute: ${APP_AI_RATE_PER_MINUTE:20}
+    review-model: ${OLLAMA_REVIEW_MODEL:qwen2.5-coder:7b}
+    vision-model: ${OLLAMA_VISION_MODEL:llama3.2-vision}
+    triage-min-confidence: 0.7
+    variance-threshold-pct: 10
+    agent-max-tool-calls: 8
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+  paths-to-match: /api/**
+
+# Observability: health + metrics (token usage & latency Spring AI: gen_ai.client.*)
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+logging:
+  level:
+    root: INFO
+    SECURITY_AUDIT: INFO
+    AI_AUDIT: INFO

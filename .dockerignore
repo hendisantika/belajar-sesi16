@@ -1,0 +1,10 @@
+target/*
+.git/
+.idea/
+.github/
+docs/
+config/
+*.pptx
+*.md
+.env
+.env.*

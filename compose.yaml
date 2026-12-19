@@ -1,0 +1,42 @@
+# =====================================================================
+# Dev lokal Sesi 16:
+#   docker compose --profile ollama up -d # PostgreSQL + pgvector, Ollama (container)
+#   ./scripts/local-llm.sh                # pull model (sekali)
+#   ./mvnw spring-boot:run
+# Port 5432 terpakai?  DB_HOST_PORT=25432 docker compose up -d
+#   lalu DB_URL=jdbc:postgresql://localhost:25432/accounting_ai ./mvnw spring-boot:run
+# Ollama sudah terpasang native di laptop (port 11434)? jalankan hanya DB: docker compose up -d postgres
+#
+# Semua port di-bind ke 127.0.0.1: DB & API model TIDAK terekspos ke jaringan lain.
+# Password di bawah hanya untuk lab lokal; produksi memakai Secret/Vault.
+# =====================================================================
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg19
+    environment:
+      POSTGRES_DB: accounting_ai
+      POSTGRES_USER: accounting
+      POSTGRES_PASSWORD: ${DB_PASS:-secret}
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U accounting -d accounting_ai" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Model lokal: kode & data keuangan tidak keluar jaringan sendiri.
+  # Server tim ber-GPU: tambahkan `deploy.resources.reservations.devices` (driver nvidia).
+  ollama:
+    image: ollama/ollama:0.40.24
+    ports:
+      - "127.0.0.1:${OLLAMA_HOST_PORT:-11434}:11434"
+    volumes:
+      - ollama:/root/.ollama
+    profiles: [ "ollama" ]
+
+volumes:
+  pgdata:
+  ollama:
