@@ -106,6 +106,9 @@ app:
     triage-min-confidence: 0.7
     variance-threshold-pct: 10
     agent-max-tool-calls: 8
+    rag-top-k: 4
+    rag-similarity-threshold: 0.6
+    chat-memory-retention: 30d
 
 springdoc:
   api-docs:

@@ -55,6 +55,8 @@ public abstract class AbstractIntegrationTest {
         registry.add("app.security.jwt-secret", () -> Base64.getEncoder().encodeToString(b));
         registry.add("app.ai.requests-per-minute", () -> "1000");
         registry.add("spring.ai.ollama.init.pull-model-strategy", () -> "never");
+        // embedding stub (bag-of-words) menghasilkan skor kemiripan lebih rendah dari nomic-embed-text
+        registry.add("app.ai.rag-similarity-threshold", () -> "0.2");
     }
 
     @BeforeEach

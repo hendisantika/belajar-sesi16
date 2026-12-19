@@ -53,6 +53,9 @@ public record AppProperties(
      * @param triageMinConfidence  di bawah ini tiket dirutekan ke triase manual
      * @param varianceThresholdPct akun dengan |variance %| >= nilai ini masuk narasi
      * @param agentMaxToolCalls    batas jumlah panggilan tool per sesi agent (biaya &amp; langkah dibatasi)
+     * @param ragTopK              jumlah potongan dokumen yang diambil per pertanyaan
+     * @param ragSimilarityThreshold kemiripan minimum potongan dokumen agar dipakai sebagai konteks
+     * @param chatMemoryRetention  masa simpan riwayat percakapan asisten SOP
      */
     public record Ai(
             @DefaultValue("8000") int maxPromptChars,
@@ -61,6 +64,9 @@ public record AppProperties(
             @DefaultValue("llama3.2-vision") String visionModel,
             @DefaultValue("0.7") double triageMinConfidence,
             @DefaultValue("10") int varianceThresholdPct,
-            @DefaultValue("8") int agentMaxToolCalls) {
+            @DefaultValue("8") int agentMaxToolCalls,
+            @DefaultValue("4") int ragTopK,
+            @DefaultValue("0.6") double ragSimilarityThreshold,
+            @DefaultValue("30d") Duration chatMemoryRetention) {
     }
 }
