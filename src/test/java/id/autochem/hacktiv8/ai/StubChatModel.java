@@ -4,7 +4,9 @@ import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import reactor.core.publisher.Flux;
 
 import java.util.ArrayDeque;
@@ -34,10 +36,14 @@ public class StubChatModel implements ChatModel {
     private final Deque<String> queued = new ArrayDeque<>();
     private final List<Prompt> prompts = Collections.synchronizedList(new ArrayList<>());
     private volatile Function<Prompt, String> responder = p -> "OK";
+    private volatile Function<Prompt, AssistantMessage> messageResponder;
 
     @Override
     public ChatResponse call(Prompt prompt) {
         prompts.add(prompt);
+        if (messageResponder != null) {
+            return new ChatResponse(List.of(new Generation(messageResponder.apply(prompt))));
+        }
         String text;
         synchronized (queued) {
             text = queued.isEmpty() ? responder.apply(prompt) : queued.poll();
@@ -50,6 +56,22 @@ public class StubChatModel implements ChatModel {
         String full = call(prompt).getResult().getOutput().getText();
         return Flux.fromArray(full.split("(?<= )"))
                 .map(token -> new ChatResponse(List.of(new Generation(new AssistantMessage(token)))));
+    }
+
+    /** Opsi default mendukung tool calling agar loop agent (ToolCallAdvisor) bisa diuji tanpa Ollama. */
+    @Override
+    public ChatOptions getDefaultOptions() {
+        return ToolCallingChatOptions.builder().build();
+    }
+
+    @Override
+    public ChatOptions getOptions() {
+        return getDefaultOptions();
+    }
+
+    /** Untuk mensimulasikan model yang meminta pemanggilan tool. */
+    public void respondWithMessage(Function<Prompt, AssistantMessage> fn) {
+        this.messageResponder = fn;
     }
 
     public void reply(String... answers) {
@@ -76,5 +98,6 @@ public class StubChatModel implements ChatModel {
         }
         prompts.clear();
         responder = p -> "OK";
+        messageResponder = null;
     }
 }
