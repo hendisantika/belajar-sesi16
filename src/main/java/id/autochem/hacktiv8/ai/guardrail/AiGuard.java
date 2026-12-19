@@ -47,6 +47,11 @@ public class AiGuard {
         this.maxPromptChars = properties.ai().maxPromptChars();
     }
 
+    /** Redaksi saja (mis. sebelum menyimpan teks ke tabel lain). */
+    public String redact(String raw) {
+        return redactor.redact(raw);
+    }
+
     /** Guardrail input. Melempar PromptTooLargeException / AiRateLimitException (dan tercatat di audit). */
     public Prepared prepare(CurrentUser user, String feature, String raw) {
         rateLimiter.acquire(user.username());

@@ -1,0 +1,12 @@
+[
+  {"subject": "Tidak bisa posting jurnal", "body": "Sejak pagi tombol posting error 500, closing November tertahan.", "category": "GANGGUAN_SISTEM", "priority": "P1"},
+  {"subject": "Aplikasi akuntansi down", "body": "Semua user tidak bisa login ke sistem akuntansi saat closing.", "category": "GANGGUAN_SISTEM", "priority": "P1"},
+  {"subject": "Laporan trial balance lambat", "body": "Trial balance butuh 5 menit, masih bisa export manual.", "category": "GANGGUAN_SISTEM", "priority": "P2"},
+  {"subject": "Minta akses approver", "body": "Mohon akses approver untuk Rina mulai bulan depan.", "category": "AKSES_ROLE", "priority": "P3"},
+  {"subject": "Cabut akses karyawan resign", "body": "Budi sudah resign, mohon cabut semua akses akuntansi.", "category": "AKSES_ROLE", "priority": "P3"},
+  {"subject": "Tambah akun baru", "body": "Tolong tambah akun 6501 Beban Sewa Gudang di COA.", "category": "PERUBAHAN_COA", "priority": "P3"},
+  {"subject": "Ubah nama akun", "body": "Akun 6301 mohon diganti menjadi Beban Utilitas.", "category": "PERUBAHAN_COA", "priority": "P3"},
+  {"subject": "Batas uang muka dinas", "body": "Berapa batas uang muka perjalanan dinas dalam negeri?", "category": "PERTANYAAN_SOP", "priority": "P4"},
+  {"subject": "Perlakuan uang muka pembelian", "body": "Uang muka ke vendor dicatat di akun apa menurut SOP?", "category": "PERTANYAAN_SOP", "priority": "P4"},
+  {"subject": "Undangan makan siang", "body": "Ada acara makan siang tim jumat ini.", "category": "LAINNYA", "priority": "P4"}
+]
