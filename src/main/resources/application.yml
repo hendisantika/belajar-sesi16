@@ -57,6 +57,12 @@ spring:
   #     ./scripts/local-llm.sh      # pull model
   # -------------------------------------------------------------------
   ai:
+    # Ollama mati -> gagal cepat (503 terkontrol), bukan retry 10x dengan backoff panjang
+    retry:
+      max-attempts: 2
+      backoff:
+        initial-interval: 500ms
+        max-interval: 2s
     ollama:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       init:

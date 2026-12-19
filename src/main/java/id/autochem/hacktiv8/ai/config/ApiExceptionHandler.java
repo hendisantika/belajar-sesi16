@@ -2,6 +2,8 @@ package id.autochem.hacktiv8.ai.config;
 
 import id.autochem.hacktiv8.ai.common.BusinessRuleException;
 import id.autochem.hacktiv8.ai.common.ResourceNotFoundException;
+import id.autochem.hacktiv8.ai.guardrail.AiRateLimitException;
+import id.autochem.hacktiv8.ai.guardrail.PromptTooLargeException;
 import id.autochem.hacktiv8.ai.security.SecurityProblemHandler;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +15,9 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.ai.retry.NonTransientAiException;
+import org.springframework.ai.retry.TransientAiException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.validation.FieldError;
@@ -53,6 +58,32 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(BusinessRuleException.class)
     ProblemDetail businessRule(BusinessRuleException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+    }
+
+    /** Guardrail LLM10: input terlalu besar. */
+    @ExceptionHandler(PromptTooLargeException.class)
+    ProblemDetail promptTooLarge(PromptTooLargeException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, ex.getMessage());
+    }
+
+    @ExceptionHandler(AiRateLimitException.class)
+    ResponseEntity<ProblemDetail> rateLimited(AiRateLimitException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header(HttpHeaders.RETRY_AFTER, "60")
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage()));
+    }
+
+    /**
+     * Failure terkontrol: Ollama mati / model belum di-pull / timeout -> 503 yang jelas, bukan 500.
+     * Fitur inti (COA, jurnal, posting, laporan) tetap berjalan tanpa AI.
+     */
+    @ExceptionHandler({TransientAiException.class, NonTransientAiException.class, ResourceAccessException.class})
+    ProblemDetail aiUnavailable(RuntimeException ex) {
+        String errorId = UUID.randomUUID().toString();
+        log.warn("errorId={} layanan AI lokal tidak tersedia: {}", errorId, ex.getMessage());
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "Layanan AI lokal sedang tidak tersedia; proses akuntansi inti tetap bisa dilakukan manual");
+        pd.setProperty("errorId", errorId);
+        return pd;
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
